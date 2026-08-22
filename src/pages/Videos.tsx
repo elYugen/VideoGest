@@ -4,7 +4,12 @@ import { useStore } from '../store/useStore'
 import { VideoModal } from '../components/VideoModal'
 import { PlatformIcon, PLATFORM_COLORS } from '../components/PlatformIcon'
 import { VIDEO_STATUSES, VIDEO_STATUS_LABELS, type Platform, type Video } from '../types'
-import { Plus, Search, Hash } from 'lucide-react'
+import { exportVideosToDocx } from '../utils/exportDocx'
+import { Plus, Search, Hash, FileDown } from 'lucide-react'
+
+function hashtagCount(v: Video) {
+  return (v.hashtagsTiktok?.length ?? 0) + (v.hashtagsReel?.length ?? 0) + (v.hashtagsYoutube?.length ?? 0)
+}
 
 export function Videos() {
   const accounts = useStore((s) => s.accounts)
@@ -44,12 +49,21 @@ export function Videos() {
           <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">Vidéos</h1>
           <p className="text-zinc-500 dark:text-zinc-400 text-sm mt-1">Suivez votre pipeline de production, de l'idée à la publication.</p>
         </div>
-        <button
-          onClick={() => setCreating(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium rounded-lg"
-        >
-          <Plus className="w-4 h-4" /> Nouvelle vidéo
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => exportVideosToDocx(filtered, accounts)}
+            disabled={filtered.length === 0}
+            className="flex items-center gap-2 px-4 py-2.5 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium rounded-lg"
+          >
+            <FileDown className="w-4 h-4" /> Exporter en Word
+          </button>
+          <button
+            onClick={() => setCreating(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium rounded-lg"
+          >
+            <Plus className="w-4 h-4" /> Nouvelle vidéo
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mb-6">
@@ -152,9 +166,9 @@ export function Videos() {
                                     )
                                   })}
                                 </div>
-                                {v.hashtags.length > 0 && (
+                                {hashtagCount(v) > 0 && (
                                   <span className="flex items-center gap-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
-                                    <Hash className="w-3 h-3" /> {v.hashtags.length}
+                                    <Hash className="w-3 h-3" /> {hashtagCount(v)}
                                   </span>
                                 )}
                               </div>

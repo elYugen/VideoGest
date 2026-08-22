@@ -4,8 +4,10 @@ import { VIDEO_STATUSES, VIDEO_STATUS_LABELS } from '../types'
 import { Modal } from './Modal'
 import { ImageDropField } from './ImageDropField'
 import { Avatar } from './Avatar'
+import { PlatformIcon } from './PlatformIcon'
 import { useStore } from '../store/useStore'
-import { Hash, Trash2 } from 'lucide-react'
+import { exportVideoToDocx } from '../utils/exportDocx'
+import { Trash2, FileDown } from 'lucide-react'
 
 interface Props {
   video?: Video
@@ -24,6 +26,13 @@ function toLocalInputValue(iso?: string) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+function parseHashtags(input: string): string[] {
+  return input
+    .split(/[\s,]+/)
+    .map((h) => h.replace(/^#/, '').trim())
+    .filter(Boolean)
+}
+
 export function VideoModal({ video, defaultDate, onClose }: Props) {
   const accounts = useStore((s) => s.accounts)
   const addVideo = useStore((s) => s.addVideo)
@@ -34,7 +43,9 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
   const [hook, setHook] = useState(video?.hook ?? '')
   const [script, setScript] = useState(video?.script ?? '')
   const [caption, setCaption] = useState(video?.caption ?? '')
-  const [hashtagsInput, setHashtagsInput] = useState((video?.hashtags ?? []).join(' '))
+  const [hashtagsTiktokInput, setHashtagsTiktokInput] = useState((video?.hashtagsTiktok ?? []).join(' '))
+  const [hashtagsReelInput, setHashtagsReelInput] = useState((video?.hashtagsReel ?? []).join(' '))
+  const [hashtagsYoutubeInput, setHashtagsYoutubeInput] = useState((video?.hashtagsYoutube ?? []).join(' '))
   const [thumbnail, setThumbnail] = useState<string | undefined>(video?.thumbnail)
   const [accountIds, setAccountIds] = useState<string[]>(video?.accountIds ?? [])
   const [status, setStatus] = useState<VideoStatus>(video?.status ?? 'idea')
@@ -51,10 +62,9 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
 
   function handleSave() {
     if (!canSave) return
-    const hashtags = hashtagsInput
-      .split(/[\s,]+/)
-      .map((h) => h.replace(/^#/, '').trim())
-      .filter(Boolean)
+    const hashtagsTiktok = parseHashtags(hashtagsTiktokInput)
+    const hashtagsReel = parseHashtags(hashtagsReelInput)
+    const hashtagsYoutube = parseHashtags(hashtagsYoutubeInput)
 
     const finalStatus: VideoStatus = scheduledAt && status !== 'published' ? 'scheduled' : status
     const scheduledIso = scheduledAt ? new Date(scheduledAt).toISOString() : undefined
@@ -65,7 +75,9 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
         hook,
         script,
         caption,
-        hashtags,
+        hashtagsTiktok,
+        hashtagsReel,
+        hashtagsYoutube,
         thumbnail,
         accountIds,
         status: finalStatus,
@@ -80,7 +92,9 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
         hook,
         script,
         caption,
-        hashtags,
+        hashtagsTiktok,
+        hashtagsReel,
+        hashtagsYoutube,
         thumbnail,
         accountIds,
         status: finalStatus,
@@ -91,6 +105,11 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
       })
     }
     onClose()
+  }
+
+  function handleExport() {
+    if (!video) return
+    exportVideoToDocx(video, accounts)
   }
 
   return (
@@ -170,16 +189,40 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
         />
       </div>
 
-      <div className="mt-5">
-        <label className={`${LABEL_CLASS} flex items-center gap-1`}>
-          <Hash className="w-3.5 h-3.5" /> Hashtags
-        </label>
-        <input
-          value={hashtagsInput}
-          onChange={(e) => setHashtagsInput(e.target.value)}
-          placeholder="fyp viral astuce"
-          className={INPUT_CLASS}
-        />
+      <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label className={`${LABEL_CLASS} flex items-center gap-1.5`}>
+            <PlatformIcon platform="tiktok" className="w-3.5 h-3.5" /> Hashtags TikTok
+          </label>
+          <input
+            value={hashtagsTiktokInput}
+            onChange={(e) => setHashtagsTiktokInput(e.target.value)}
+            placeholder="fyp viral astuce"
+            className={INPUT_CLASS}
+          />
+        </div>
+        <div>
+          <label className={`${LABEL_CLASS} flex items-center gap-1.5`}>
+            <PlatformIcon platform="instagram" className="w-3.5 h-3.5" /> Hashtags Reel
+          </label>
+          <input
+            value={hashtagsReelInput}
+            onChange={(e) => setHashtagsReelInput(e.target.value)}
+            placeholder="reels instagram viral"
+            className={INPUT_CLASS}
+          />
+        </div>
+        <div>
+          <label className={`${LABEL_CLASS} flex items-center gap-1.5`}>
+            <PlatformIcon platform="youtube_shorts" className="w-3.5 h-3.5" /> Hashtags YouTube
+          </label>
+          <input
+            value={hashtagsYoutubeInput}
+            onChange={(e) => setHashtagsYoutubeInput(e.target.value)}
+            placeholder="shorts youtube astuce"
+            className={INPUT_CLASS}
+          />
+        </div>
       </div>
 
       <div className="mt-5">
@@ -233,17 +276,25 @@ export function VideoModal({ video, defaultDate, onClose }: Props) {
 
       <div className="flex items-center justify-between pt-6 mt-2 border-t border-zinc-100 dark:border-zinc-800">
         {video ? (
-          <button
-            onClick={() => {
-              if (confirm('Supprimer cette vidéo ?')) {
-                deleteVideo(video.id)
-                onClose()
-              }
-            }}
-            className="flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium"
-          >
-            <Trash2 className="w-4 h-4" /> Supprimer
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => {
+                if (confirm('Supprimer cette vidéo ?')) {
+                  deleteVideo(video.id)
+                  onClose()
+                }
+              }}
+              className="flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium"
+            >
+              <Trash2 className="w-4 h-4" /> Supprimer
+            </button>
+            <button
+              onClick={handleExport}
+              className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 font-medium"
+            >
+              <FileDown className="w-4 h-4" /> Exporter en Word
+            </button>
+          </div>
         ) : (
           <span />
         )}

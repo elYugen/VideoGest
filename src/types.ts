@@ -36,7 +36,9 @@ export interface Video {
   hook: string
   script: string
   caption: string
-  hashtags: string[]
+  hashtagsTiktok: string[]
+  hashtagsReel: string[]
+  hashtagsYoutube: string[]
   thumbnail?: string
   accountIds: string[]
   status: VideoStatus
